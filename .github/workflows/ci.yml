@@ -1,0 +1,40 @@
+name: Validate starter
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POSTGRES_PASSWORD: validation-only-postgres-password
+      N8N_ENCRYPTION_KEY: validation-only-encryption-key-32-chars
+      N8N_RUNNERS_AUTH_TOKEN: validation-only-runner-token-32-chars
+      N8N_HOST: n8n.example.com
+      N8N_EDITOR_BASE_URL: https://n8n.example.com
+      WEBHOOK_URL: https://n8n.example.com
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose
+        run: docker compose -f compose.yaml config --quiet
+
+      - name: Validate workflow JSON
+        run: |
+          for workflow in examples/workflows/*.json; do
+            python3 -m json.tool "$workflow" >/dev/null
+          done
+
+      - name: Validate shell syntax
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
+

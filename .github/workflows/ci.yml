@@ -1,40 +1,70 @@
-name: Validate starter
+name: Validate and boot starter
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: az-n8n-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
+    name: Static validation and secret scan
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      POSTGRES_PASSWORD: validation-only-postgres-password
-      N8N_ENCRYPTION_KEY: validation-only-encryption-key-32-chars
-      N8N_RUNNERS_AUTH_TOKEN: validation-only-runner-token-32-chars
-      N8N_HOST: n8n.example.com
-      N8N_EDITOR_BASE_URL: https://n8n.example.com
-      WEBHOOK_URL: https://n8n.example.com
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate Docker Compose
-        run: docker compose -f compose.yaml config --quiet
+      - name: Validate repository
+        run: bash scripts/validate.sh
 
-      - name: Validate workflow JSON
+      - name: Scan configuration and secrets
         run: |
-          for workflow in examples/workflows/*.json; do
-            python3 -m json.tool "$workflow" >/dev/null
-          done
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" \
+            aquasec/trivy:0.74.0 \
+            fs /work \
+            --scanners secret,misconfig \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            --no-progress
 
-      - name: Validate shell syntax
+  integration:
+    name: Boot n8n, PostgreSQL and task runner
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create ephemeral environment
+        run: bash scripts/generate-secrets.sh --write .env.ci
+
+      - name: Pull and start the complete stack
         run: |
-          for script in scripts/*.sh; do
-            bash -n "$script"
-          done
+          docker compose --env-file .env.ci -f compose.yaml pull
+          docker compose --env-file .env.ci -f compose.yaml \
+            up -d --wait --wait-timeout 240
 
+      - name: Verify database and n8n readiness
+        run: bash scripts/healthcheck.sh --env-file .env.ci
+
+      - name: Show service state
+        if: always()
+        run: docker compose --env-file .env.ci -f compose.yaml ps
+
+      - name: Show logs after a failure
+        if: failure()
+        run: docker compose --env-file .env.ci -f compose.yaml logs --tail=250
+
+      - name: Remove ephemeral CI volumes
+        if: always()
+        run: docker compose --env-file .env.ci -f compose.yaml down -v --remove-orphans

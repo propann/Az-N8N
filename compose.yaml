@@ -22,6 +22,7 @@ services:
 
   n8n:
     image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-2.36.8}
+    init: true
     restart: unless-stopped
     depends_on:
       postgres:
@@ -40,7 +41,7 @@ services:
       N8N_PORT: 5678
       N8N_PROTOCOL: ${N8N_PROTOCOL:-https}
       N8N_EDITOR_BASE_URL: ${N8N_EDITOR_BASE_URL:?Set the public editor URL}
-      WEBHOOK_URL: ${WEBHOOK_URL:?Set the public webhook base URL}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:?Set the public webhook base URL}
       N8N_PROXY_HOPS: ${N8N_PROXY_HOPS:-1}
       N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-true}
 
@@ -56,6 +57,10 @@ services:
       N8N_COMMUNITY_PACKAGES_ENABLED: ${N8N_COMMUNITY_PACKAGES_ENABLED:-false}
       N8N_BLOCK_ENV_ACCESS_IN_NODE: ${N8N_BLOCK_ENV_ACCESS_IN_NODE:-true}
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: ${N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS:-true}
+      N8N_PUBLIC_API_DISABLED: ${N8N_PUBLIC_API_DISABLED:-true}
+      N8N_PUBLIC_API_SWAGGERUI_DISABLED: ${N8N_PUBLIC_API_SWAGGERUI_DISABLED:-true}
+      N8N_METRICS: ${N8N_METRICS:-false}
+      N8N_GRACEFUL_SHUTDOWN_TIMEOUT: ${N8N_GRACEFUL_SHUTDOWN_TIMEOUT:-60}
 
       EXECUTIONS_DATA_PRUNE: ${EXECUTIONS_DATA_PRUNE:-true}
       EXECUTIONS_DATA_MAX_AGE: ${EXECUTIONS_DATA_MAX_AGE:-336}
@@ -76,7 +81,7 @@ services:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:5678/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+        - "fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
       interval: 15s
       timeout: 5s
       retries: 10
@@ -87,6 +92,7 @@ services:
 
   n8n-runner:
     image: n8nio/runners:${N8N_VERSION:-2.36.8}
+    init: true
     restart: unless-stopped
     depends_on:
       n8n:
@@ -102,4 +108,3 @@ services:
 volumes:
   postgres_data:
   n8n_data:
-

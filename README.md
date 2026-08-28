@@ -1,5 +1,9 @@
 # Az-N8N
 
+[![Validate starter](https://github.com/propann/Az-N8N/actions/workflows/ci.yml/badge.svg)](https://github.com/propann/Az-N8N/actions/workflows/ci.yml)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![n8n 2.36.8](https://img.shields.io/badge/n8n-2.36.8-ff6d5a.svg)](https://github.com/n8n-io/n8n/releases/tag/n8n%402.36.8)
+
 Starter **n8n auto-heberge** pour Docker Compose et Coolify, avec PostgreSQL,
 task runners externes, sauvegardes manuelles, CI et workflows d'exemple sans
 identifiants.
@@ -176,4 +180,3 @@ cette stack casserait les executions : ce n'est pas une option cachee.
 Les fichiers propres a **Az-N8N** sont sous licence MIT. n8n est distribue
 separement sous sa licence source-available Sustainable Use License ; la licence
 MIT de ce depot ne remplace pas celle de n8n.
-
